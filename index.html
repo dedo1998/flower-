@@ -1,369 +1,468 @@
+
 <!DOCTYPE html>
-<html lang="ar">
+<html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>ورد ما يذبل ✨</title>
-    <style>
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            user-select: none;
-            -webkit-user-select: none;
-        }
-        body {
-            background-color: #050508;
-            overflow: hidden;
-            width: 100vw;
-            height: 100vh;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-        }
-        #canvas-container {
-            width: 100%;
-            height: 100%;
-            position: absolute;
-            top: 0;
-            left: 0;
-        }
-        .dedication-badge {
-            position: absolute;
-            top: 34px;
-            left: 50%;
-            transform: translateX(-50%);
-            z-index: 10;
-            pointer-events: none;
-            padding: 8px 18px;
-            border-radius: 999px;
-            background: rgba(255, 255, 255, 0.06);
-            border: 1px solid rgba(255, 192, 203, 0.28);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            box-shadow: 0 0 24px rgba(255, 105, 180, 0.18), inset 0 0 12px rgba(255, 255, 255, 0.05);
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            white-space: nowrap;
-        }
-        .dedication-dot {
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            background: #ffb6c1;
-            box-shadow: 0 0 10px #ff69b4;
-            animation: pulseDot 2.2s ease-in-out infinite;
-        }
-        .dedication-name {
-            color: #fff6fa;
-            font-size: 13.5px;
-            font-weight: 600;
-            letter-spacing: 2.2px;
-            text-shadow: 0 0 12px rgba(255, 182, 193, 0.65);
-        }
-        @keyframes pulseDot {
-            0%, 100% { transform: scale(0.9); opacity: 0.65; }
-            50% { transform: scale(1.35); opacity: 1; }
-        }
-        .ui-overlay {
-            position: absolute;
-            bottom: 40px;
-            left: 50%;
-            transform: translateX(-50%);
-            text-align: center;
-            color: #ffffff;
-            pointer-events: none;
-            z-index: 10;
-            text-shadow: 0 0 10px rgba(255, 105, 180, 0.8), 0 0 20px rgba(255, 192, 203, 0.4);
-        }
-        .title {
-            font-size: 24px;
-            font-weight: 700;
-            letter-spacing: 1px;
-            margin-bottom: 6px;
-            animation: glow 2s ease-in-out infinite alternate;
-        }
-        .subtitle {
-            font-size: 13px;
-            opacity: 0.75;
-            letter-spacing: 0.5px;
-        }
-        @keyframes glow {
-            from { text-shadow: 0 0 10px #ff69b4, 0 0 20px #ff69b4, 0 0 30px #ff1493; }
-            to { text-shadow: 0 0 15px #ffb6c1, 0 0 25px #ff69b4, 0 0 40px #ff1493; }
-        }
-    </style>
-    <!-- استدعاء مكتبة Three.js من CDN -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#050510">
+<title>ENG MAAB</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{
+ width:100%;height:100%;overflow:hidden;
+ background:#050510;
+}
+canvas{
+ display:block;
+ width:100%;
+ height:100%;
+ touch-action:none;
+}
+</style>
 </head>
 <body>
+<canvas id="scene"></canvas>
+<script>
+const canvas=document.getElementById("scene");
+const ctx=canvas.getContext("2d");
 
-    <div id="canvas-container"></div>
+let W,H,DPR,time=0;
+let angle=0,target=0;
+let dragging=false,lastX=0;
 
-    <div class="dedication-badge">
-        <span class="dedication-dot"></span>
-        <span class="dedication-name">Eng.Maab</span>
-    </div>
+const palette=[
+ "#fff8ff","#ffe1fa","#f3baff",
+ "#d9c2ff","#c4e7ff","#ffe6ad",
+ "#ffb6df"
+];
 
-    <div class="ui-overlay">
-        <div class="title">وردٌ ما يذبل ✨</div>
-        <div class="subtitle">المس الشاشة للتدوير والتفاعل</div>
-    </div>
+const flowers=[
+ {x:300,y:145,r:55},
+ {x:200,y:210,r:48},
+ {x:300,y:215,r:50},
+ {x:400,y:210,r:48},
+ {x:140,y:300,r:42},
+ {x:250,y:300,r:44},
+ {x:350,y:300,r:44},
+ {x:460,y:300,r:42},
+ {x:220,y:375,r:37},
+ {x:380,y:375,r:37}
+];
 
-    <script>
-        const container = document.getElementById('canvas-container');
-        const scene = new THREE.Scene();
-        scene.fog = new THREE.FogExp2(0x050508, 0.04);
+let backgroundStars=[];
+let flowerStars=[];
+let paperStars=[];
 
-        const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 100);
-        camera.position.set(0, 0.8, 4.8);
+function resize(){
+ W=innerWidth;
+ H=innerHeight;
+ DPR=Math.min(devicePixelRatio||1,2);
+ canvas.width=W*DPR;
+ canvas.height=H*DPR;
+ ctx.setTransform(DPR,0,0,DPR,0,0);
 
-        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        container.appendChild(renderer.domElement);
+ backgroundStars=[];
+ for(let i=0;i<280;i++){
+  backgroundStars.push({
+   x:Math.random()*W,
+   y:Math.random()*H,
+   r:Math.random()*1.5+.3,
+   p:Math.random()*6.28,
+   s:Math.random()*2+.5
+  });
+ }
+}
+addEventListener("resize",resize);
+resize();
 
-        const bouquetGroup = new THREE.Group();
-        bouquetGroup.position.y = -0.4;
-        scene.add(bouquetGroup);
+function rand(a,b){
+ return a+Math.random()*(b-a);
+}
 
-        function createRose(cx, cy, cz, scale = 1.0, tiltX = 0, tiltZ = 0) {
-            const count = 3500;
-            const positions = new Float32Array(count * 3);
-            const colors = new Float32Array(count * 3);
+function addStar(arr,x,y,r,color,glow=12){
+ arr.push({
+  x,y,r,color,glow,
+  phase:rand(0,6.28),
+  speed:rand(.7,2)
+ });
+}
 
-            for (let i = 0; i < count; i++) {
-                const t = i / count;
-                const theta = t * 15 * Math.PI;
+function createFlower(f,index){
+ const color=palette[index%palette.length];
 
-                const r = scale * (0.08 + 0.58 * Math.pow(t, 0.75)) * (0.85 + 0.25 * Math.sin(5 * theta));
-                const x = r * Math.cos(theta);
-                const z = r * Math.sin(theta);
-                const y = scale * (0.35 * Math.pow(t, 1.25) + 0.08 * Math.cos(5 * theta) * t);
+ // Outer petals
+ for(let p=0;p<12;p++){
+  const a=p*Math.PI*2/12;
+  const cx=f.x+Math.cos(a)*f.r*.48;
+  const cy=f.y+Math.sin(a)*f.r*.48;
 
-                let rx = x;
-                let ry = y;
-                let rz = z;
+  for(let j=0;j<110;j++){
+   const t=Math.sqrt(Math.random());
+   const spread=rand(-.36,.36);
+   const d=f.r*.38*t;
 
-                let ty = ry * Math.cos(tiltX) - rz * Math.sin(tiltX);
-                let tz = ry * Math.sin(tiltX) + rz * Math.cos(tiltX);
-                ry = ty; rz = tz;
+   addStar(
+    flowerStars,
+    cx+Math.cos(a+spread)*d,
+    cy+Math.sin(a+spread)*d,
+    rand(.65,1.9),
+    Math.random()<.7?color:palette[(index+2)%palette.length],
+    15
+   );
+  }
+ }
 
-                let tx = rx * Math.cos(tiltZ) - ry * Math.sin(tiltZ);
-                ty = rx * Math.sin(tiltZ) + ry * Math.cos(tiltZ);
-                rx = tx; ry = ty;
+ // Inner petals
+ for(let p=0;p<9;p++){
+  const a=p*Math.PI*2/9;
+  for(let j=0;j<45;j++){
+   const d=Math.sqrt(Math.random())*f.r*.28;
+   addStar(
+    flowerStars,
+    f.x+Math.cos(a)*d,
+    f.y+Math.sin(a)*d,
+    rand(.8,2),
+    "#fff1ff",
+    18
+   );
+  }
+ }
 
-                positions[i * 3] = cx + rx;
-                positions[i * 3 + 1] = cy + ry;
-                positions[i * 3 + 2] = cz + rz;
+ // Golden center
+ for(let i=0;i<85;i++){
+  const a=rand(0,Math.PI*2);
+  const d=Math.sqrt(Math.random())*f.r*.15;
+  addStar(
+   flowerStars,
+   f.x+Math.cos(a)*d,
+   f.y+Math.sin(a)*d,
+   rand(1,2.3),
+   "#ffe9ad",
+   22
+  );
+ }
+}
 
-                const brightness = 0.7 + 0.3 * t;
-                colors[i * 3] = brightness;
-                colors[i * 3 + 1] = brightness * (0.88 - 0.12 * t);
-                colors[i * 3 + 2] = brightness * (0.95 - 0.05 * t);
-            }
+flowers.forEach(createFlower);
 
-            const geometry = new THREE.BufferGeometry();
-            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+// Background
+function drawBackground(){
+ ctx.fillStyle="#050510";
+ ctx.fillRect(0,0,W,H);
 
-            const material = new THREE.PointsMaterial({
-                size: 0.038,
-                vertexColors: true,
-                transparent: true,
-                opacity: 0.85,
-                blending: THREE.AdditiveBlending,
-                depthWrite: false
-            });
+ const g=ctx.createRadialGradient(
+  W/2,H*.48,5,W/2,H*.48,Math.max(W,H)*.7
+ );
+ g.addColorStop(0,"#21152f");
+ g.addColorStop(.5,"#100d22");
+ g.addColorStop(1,"#03030b");
 
-            return new THREE.Points(geometry, material);
-        }
+ ctx.fillStyle=g;
+ ctx.fillRect(0,0,W,H);
 
-        function createWrap() {
-            const count = 4500;
-            const positions = new Float32Array(count * 3);
-            const colors = new Float32Array(count * 3);
+ backgroundStars.forEach(s=>{
+  const a=.3+.7*(.5+.5*Math.sin(time*s.s+s.p));
+  drawStar(s.x,s.y,s.r,"#e8ddff",a,7);
+ });
+}
 
-            for (let i = 0; i < count; i++) {
-                const u = Math.random();
-                const v = Math.random() * 2 * Math.PI;
-                const y = -1.6 + u * 2.1;
-                const radius = 0.16 + Math.pow(u, 1.25) * 1.15;
-                const wave = 0.07 * Math.sin(7 * v) * Math.pow(u, 1.4);
-                const r = radius + wave;
+function drawStar(x,y,r,color,alpha,glow){
+ ctx.save();
+ ctx.globalAlpha=alpha;
+ ctx.fillStyle=color;
+ ctx.shadowColor=color;
+ ctx.shadowBlur=glow;
 
-                positions[i * 3] = r * Math.cos(v);
-                positions[i * 3 + 1] = y;
-                positions[i * 3 + 2] = r * Math.sin(v);
+ ctx.beginPath();
+ ctx.arc(x,y,r*.55,0,Math.PI*2);
+ ctx.fill();
 
-                colors[i * 3] = 0.85;
-                colors[i * 3 + 1] = 0.85;
-                colors[i * 3 + 2] = 0.92;
-            }
+ if(r>1.35){
+  ctx.globalAlpha=alpha*.8;
+  ctx.lineWidth=.65;
+  ctx.strokeStyle=color;
+  ctx.beginPath();
+  ctx.moveTo(x-r*1.5,y);
+  ctx.lineTo(x+r*1.5,y);
+  ctx.moveTo(x,y-r*1.5);
+  ctx.lineTo(x,y+r*1.5);
+  ctx.stroke();
+ }
+ ctx.restore();
+}
 
-            const geometry = new THREE.BufferGeometry();
-            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+// Bouquet wrapping
+function drawPaper(){
+ ctx.save();
 
-            const material = new THREE.PointsMaterial({
-                size: 0.024,
-                vertexColors: true,
-                transparent: true,
-                opacity: 0.45,
-                blending: THREE.AdditiveBlending,
-                depthWrite: false
-            });
+ const shape=()=>{
+  ctx.beginPath();
+  ctx.moveTo(90,365);
+  ctx.quadraticCurveTo(300,425,510,365);
+  ctx.lineTo(350,625);
+  ctx.quadraticCurveTo(300,650,250,625);
+  ctx.closePath();
+ };
 
-            return new THREE.Points(geometry, material);
-        }
+ shape();
 
-        function createRibbon() {
-            const count = 2200;
-            const positions = new Float32Array(count * 3);
-            const colors = new Float32Array(count * 3);
+ const g=ctx.createLinearGradient(100,350,480,620);
+ g.addColorStop(0,"#9275b2");
+ g.addColorStop(.22,"#51406d");
+ g.addColorStop(.52,"#302747");
+ g.addColorStop(.78,"#685078");
+ g.addColorStop(1,"#211a35");
 
-            for (let i = 0; i < count; i++) {
-                if (i < count * 0.5) {
-                    const angle = (i / (count * 0.5)) * 2 * Math.PI;
-                    positions[i * 3] = 0.52 * Math.sin(angle);
-                    positions[i * 3 + 1] = -0.75 + 0.18 * Math.sin(2 * angle);
-                    positions[i * 3 + 2] = 0.38 + 0.12 * Math.cos(angle);
-                } else {
-                    const progress = (i - count * 0.5) / (count * 0.5);
-                    const side = (i % 2 === 0) ? -1 : 1;
-                    positions[i * 3] = side * (0.08 + 0.35 * progress + 0.06 * Math.sin(progress * 6));
-                    positions[i * 3 + 1] = -0.82 - 0.75 * progress;
-                    positions[i * 3 + 2] = 0.38 + 0.05 * Math.cos(progress * 4);
-                }
+ ctx.fillStyle=g;
+ ctx.shadowColor="#c5a2ff";
+ ctx.shadowBlur=20;
+ ctx.fill();
+ ctx.shadowBlur=0;
 
-                colors[i * 3] = 0.95;
-                colors[i * 3 + 1] = 0.90;
-                colors[i * 3 + 2] = 0.95;
-            }
+ ctx.strokeStyle="#e5c8ff";
+ ctx.lineWidth=2;
+ ctx.stroke();
 
-            const geometry = new THREE.BufferGeometry();
-            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+ // Folded paper panels
+ ctx.beginPath();
+ ctx.moveTo(90,365);
+ ctx.quadraticCurveTo(205,450,250,625);
+ ctx.strokeStyle="rgba(255,231,255,.45)";
+ ctx.lineWidth=1.5;
+ ctx.stroke();
 
-            const material = new THREE.PointsMaterial({
-                size: 0.028,
-                vertexColors: true,
-                transparent: true,
-                opacity: 0.75,
-                blending: THREE.AdditiveBlending,
-                depthWrite: false
-            });
+ ctx.beginPath();
+ ctx.moveTo(510,365);
+ ctx.quadraticCurveTo(395,450,350,625);
+ ctx.stroke();
 
-            return new THREE.Points(geometry, material);
-        }
+ // Stars clipped inside paper
+ ctx.save();
+ shape();
+ ctx.clip();
 
-        function createAmbientSparkles() {
-            const count = 300;
-            const positions = new Float32Array(count * 3);
-            const velocities = [];
+ for(let i=0;i<1800;i++){
+  const y=rand(370,625);
+  const t=(y-370)/255;
+  const width=205*(1-t*.77);
+  const x=300+rand(-width,width);
+  drawStar(
+   x,y,rand(.5,1.7),
+   Math.random()<.5?"#fff0ff":"#d7b9ff",
+   rand(.35,.95),10
+  );
+ }
 
-            for (let i = 0; i < count; i++) {
-                const r = 1.0 + Math.random() * 1.5;
-                const theta = Math.random() * 2 * Math.PI;
-                const phi = Math.acos((Math.random() * 2) - 1);
+ // Decorative luminous folds
+ for(let side of [-1,1]){
+  ctx.beginPath();
+  ctx.moveTo(300+side*190,380);
+  ctx.quadraticCurveTo(
+   300+side*100,490,
+   300+side*25,620
+  );
+  ctx.strokeStyle="rgba(255,226,255,.28)";
+  ctx.lineWidth=2;
+  ctx.stroke();
+ }
 
-                positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-                positions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta) + 0.2;
-                positions[i * 3 + 2] = r * Math.cos(phi);
+ ctx.restore();
 
-                velocities.push({
-                    y: 0.003 + Math.random() * 0.005,
-                    phase: Math.random() * 100
-                });
-            }
+ // Top rim of wrapping
+ ctx.beginPath();
+ ctx.moveTo(90,365);
+ ctx.quadraticCurveTo(300,425,510,365);
+ ctx.strokeStyle="#f4d9ff";
+ ctx.lineWidth=2.5;
+ ctx.shadowColor="#e2b8ff";
+ ctx.shadowBlur=14;
+ ctx.stroke();
 
-            const geometry = new THREE.BufferGeometry();
-            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+ ctx.restore();
+}
 
-            const material = new THREE.PointsMaterial({
-                size: 0.035,
-                color: 0xffe0f0,
-                transparent: true,
-                opacity: 0.8,
-                blending: THREE.AdditiveBlending,
-                depthWrite: false
-            });
+// Stems converge at the bottom
+function drawStems(){
+ ctx.save();
 
-            const points = new THREE.Points(geometry, material);
-            points.userData = { velocities };
-            return points;
-        }
+ flowers.forEach((f,i)=>{
+  const startX=f.x;
+  const startY=f.y+f.r*.65;
+  const endX=300+(i%2===0?-1:1)*rand(0,5);
+  const endY=565;
 
-        const roseConfigs = [
-            { cx: 0, cy: 0.55, cz: 0.05, scale: 0.8, tiltX: 0.32, tiltZ: 0 },
-            { cx: -0.62, cy: 0.38, cz: 0.25, scale: 0.62, tiltX: 0.5, tiltZ: 0.4 },
-            { cx: 0.62, cy: 0.38, cz: 0.25, scale: 0.62, tiltX: 0.5, tiltZ: -0.4 },
-            { cx: -0.4, cy: 0.72, cz: -0.35, scale: 0.58, tiltX: 0.2, tiltZ: 0.25 },
-            { cx: 0.4, cy: 0.72, cz: -0.35, scale: 0.58, tiltX: 0.2, tiltZ: -0.25 }
-        ];
+  ctx.beginPath();
+  ctx.moveTo(startX,startY);
+  ctx.bezierCurveTo(
+   startX+(300-startX)*.25,
+   startY+65,
+   300+(startX-300)*.12,
+   475,
+   endX,endY
+  );
 
-        roseConfigs.forEach(cfg => {
-            const rose = createRose(cfg.cx, cfg.cy, cfg.cz, cfg.scale, cfg.tiltX, cfg.tiltZ);
-            bouquetGroup.add(rose);
-        });
+  ctx.strokeStyle="#8ecb9b";
+  ctx.lineWidth=2.5;
+  ctx.shadowColor="#8dffc0";
+  ctx.shadowBlur=8;
+  ctx.stroke();
+ });
 
-        bouquetGroup.add(createWrap());
-        bouquetGroup.add(createRibbon());
-        const sparkles = createAmbientSparkles();
-        bouquetGroup.add(sparkles);
+ ctx.shadowBlur=0;
 
-        let isDragging = false;
-        let previousTouchX = 0;
-        let targetRotationY = 0;
+ // Leaves
+ const leaves=[
+  [235,445,-2.6],
+  [365,445,-.5],
+  [265,485,2.8],
+  [335,485,.3],
+  [205,400,-2.7],
+  [395,400,-.4]
+ ];
 
-        window.addEventListener('touchstart', (e) => {
-            isDragging = true;
-            previousTouchX = e.touches[0].clientX;
-        }, { passive: true });
+ leaves.forEach(([x,y,a])=>{
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(a);
 
-        window.addEventListener('touchmove', (e) => {
-            if (!isDragging) return;
-            const deltaX = e.touches[0].clientX - previousTouchX;
-            targetRotationY += deltaX * 0.007;
-            previousTouchX = e.touches[0].clientX;
-        }, { passive: true });
+  ctx.beginPath();
+  ctx.moveTo(0,0);
+  ctx.quadraticCurveTo(30,-30,65,-5);
+  ctx.quadraticCurveTo(35,25,0,0);
 
-        window.addEventListener('touchend', () => {
-            isDragging = false;
-        });
+  const g=ctx.createLinearGradient(0,-20,50,20);
+  g.addColorStop(0,"#b8edbd");
+  g.addColorStop(1,"#285e48");
+  ctx.fillStyle=g;
+  ctx.shadowColor="#75e9a7";
+  ctx.shadowBlur=10;
+  ctx.fill();
 
-        let time = 0;
-        function animate() {
-            requestAnimationFrame(animate);
-            time += 0.015;
+  ctx.restore();
+ });
 
-            if (!isDragging) {
-                targetRotationY += 0.0045;
-            }
+ ctx.restore();
+}
 
-            bouquetGroup.rotation.y += (targetRotationY - bouquetGroup.rotation.y) * 0.06;
-            bouquetGroup.rotation.x = 0.12 * Math.sin(time * 0.4);
+// Elegant bow
+function drawBow(){
+ ctx.save();
 
-            const positions = sparkles.geometry.attributes.position.array;
-            const vels = sparkles.userData.velocities;
-            for (let i = 0; i < vels.length; i++) {
-                positions[i * 3 + 1] += vels[i].y;
-                positions[i * 3] += Math.sin(time + vels[i].phase) * 0.002;
-                if (positions[i * 3 + 1] > 1.5) {
-                    positions[i * 3 + 1] = -1.2;
-                }
-            }
-            sparkles.geometry.attributes.position.needsUpdate = true;
+ const g=ctx.createLinearGradient(250,0,350,0);
+ g.addColorStop(0,"#c69ae8");
+ g.addColorStop(.5,"#ffe7ff");
+ g.addColorStop(1,"#a97acb");
 
-            renderer.render(scene, camera);
-        }
+ ctx.fillStyle=g;
+ ctx.strokeStyle="#f8dcff";
+ ctx.lineWidth=2;
+ ctx.shadowColor="#e5b6ff";
+ ctx.shadowBlur=18;
 
-        animate();
+ // Left loop
+ ctx.beginPath();
+ ctx.moveTo(300,535);
+ ctx.bezierCurveTo(260,485,205,490,225,545);
+ ctx.bezierCurveTo(245,575,280,550,300,535);
+ ctx.fill();
+ ctx.stroke();
 
-        window.addEventListener('resize', () => {
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
-        });
-    </script>
+ // Right loop
+ ctx.beginPath();
+ ctx.moveTo(300,535);
+ ctx.bezierCurveTo(340,485,395,490,375,545);
+ ctx.bezierCurveTo(355,575,320,550,300,535);
+ ctx.fill();
+ ctx.stroke();
+
+ // Ribbon tails
+ ctx.beginPath();
+ ctx.moveTo(285,550);
+ ctx.quadraticCurveTo(260,600,250,635);
+ ctx.lineTo(285,615);
+ ctx.lineTo(300,555);
+ ctx.closePath();
+ ctx.fill();
+ ctx.stroke();
+
+ ctx.beginPath();
+ ctx.moveTo(315,550);
+ ctx.quadraticCurveTo(340,600,350,635);
+ ctx.lineTo(315,615);
+ ctx.lineTo(300,555);
+ ctx.closePath();
+ ctx.fill();
+ ctx.stroke();
+
+ // Knot
+ ctx.beginPath();
+ ctx.ellipse(300,535,19,15,0,0,Math.PI*2);
+ ctx.fillStyle="#fff0ff";
+ ctx.fill();
+ ctx.stroke();
+
+ ctx.restore();
+}
+
+// Flowers
+function drawFlowers(){
+ flowerStars.forEach(s=>{
+  const a=.55+.45*Math.sin(time*s.speed+s.phase);
+  drawStar(s.x,s.y,s.r,s.color,a,s.glow);
+ });
+}
+
+// Final scene
+function drawBouquet(){
+ const scale=Math.min(W/600,H/760)*.94;
+ const bob=Math.sin(time*.8)*4;
+
+ ctx.save();
+ ctx.translate(W/2,H*.53+bob);
+ ctx.scale(scale,scale);
+ ctx.rotate(Math.sin(angle)*.025);
+
+ // Paper behind stems and flowers
+ drawPaper();
+ drawStems();
+ drawBow();
+
+ // Ten flowers
+ drawFlowers();
+
+ // Tiny floating stars around bouquet
+ for(let i=0;i<55;i++){
+  const x=300+Math.sin(time*.3+i*2)*rand(155,220);
+  const y=250+Math.cos(time*.4+i)*rand(90,230);
+  drawStar(x,y,rand(.5,1.5),"#f6dcff",.6,12);
+ }
+
+ ctx.restore();
+}
+
+function animate(){
+ time+=.016;
+ angle+=(target-angle)*.06;
+ drawBackground();
+ drawBouquet();
+ requestAnimationFrame(animate);
+}
+animate();
+
+// Touch and mouse
+canvas.addEventListener("pointerdown",e=>{
+ dragging=true;
+ lastX=e.clientX;
+ canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener("pointermove",e=>{
+ if(!dragging)return;
+ target+=(e.clientX-lastX)*.006;
+ lastX=e.clientX;
+});
+function release(){dragging=false}
+canvas.addEventListener("pointerup",release);
+canvas.addEventListener("pointercancel",release);
+</script>
 </body>
 </html>
