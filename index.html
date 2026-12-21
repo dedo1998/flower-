@@ -9,7 +9,9 @@
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{
- width:100%;height:100%;overflow:hidden;
+ width:100%;
+ height:100%;
+ overflow:hidden;
  background:#050510;
 }
 canvas{
@@ -22,6 +24,7 @@ canvas{
 </head>
 <body>
 <canvas id="scene"></canvas>
+
 <script>
 const canvas=document.getElementById("scene");
 const ctx=canvas.getContext("2d");
@@ -32,8 +35,7 @@ let dragging=false,lastX=0;
 
 const palette=[
  "#fff8ff","#ffe1fa","#f3baff",
- "#d9c2ff","#c4e7ff","#ffe6ad",
- "#ffb6df"
+ "#d9c2ff","#c4e7ff","#ffe6ad","#ffb6df"
 ];
 
 const flowers=[
@@ -54,15 +56,17 @@ let flowerStars=[];
 let paperStars=[];
 
 function resize(){
- W=innerWidth;
- H=innerHeight;
- DPR=Math.min(devicePixelRatio||1,2);
- canvas.width=W*DPR;
- canvas.height=H*DPR;
+ W=window.innerWidth;
+ H=window.innerHeight;
+ DPR=Math.min(window.devicePixelRatio||1,2);
+
+ canvas.width=Math.round(W*DPR);
+ canvas.height=Math.round(H*DPR);
+
  ctx.setTransform(DPR,0,0,DPR,0,0);
 
  backgroundStars=[];
- for(let i=0;i<280;i++){
+ for(let i=0;i<250;i++){
   backgroundStars.push({
    x:Math.random()*W,
    y:Math.random()*H,
@@ -72,7 +76,7 @@ function resize(){
   });
  }
 }
-addEventListener("resize",resize);
+window.addEventListener("resize",resize);
 resize();
 
 function rand(a,b){
@@ -90,7 +94,6 @@ function addStar(arr,x,y,r,color,glow=12){
 function createFlower(f,index){
  const color=palette[index%palette.length];
 
- // Outer petals
  for(let p=0;p<12;p++){
   const a=p*Math.PI*2/12;
   const cx=f.x+Math.cos(a)*f.r*.48;
@@ -112,7 +115,6 @@ function createFlower(f,index){
   }
  }
 
- // Inner petals
  for(let p=0;p<9;p++){
   const a=p*Math.PI*2/9;
   for(let j=0;j<45;j++){
@@ -128,7 +130,6 @@ function createFlower(f,index){
   }
  }
 
- // Golden center
  for(let i=0;i<85;i++){
   const a=rand(0,Math.PI*2);
   const d=Math.sqrt(Math.random())*f.r*.15;
@@ -145,25 +146,19 @@ function createFlower(f,index){
 
 flowers.forEach(createFlower);
 
-// Background
-function drawBackground(){
- ctx.fillStyle="#050510";
- ctx.fillRect(0,0,W,H);
-
- const g=ctx.createRadialGradient(
-  W/2,H*.48,5,W/2,H*.48,Math.max(W,H)*.7
+// Prepare wrapping stars once
+for(let i=0;i<650;i++){
+ const y=rand(375,620);
+ const t=(y-375)/245;
+ const width=190*(1-t*.77);
+ addStar(
+  paperStars,
+  300+rand(-width,width),
+  y,
+  rand(.5,1.5),
+  Math.random()<.5?"#fff0ff":"#d7b9ff",
+  9
  );
- g.addColorStop(0,"#21152f");
- g.addColorStop(.5,"#100d22");
- g.addColorStop(1,"#03030b");
-
- ctx.fillStyle=g;
- ctx.fillRect(0,0,W,H);
-
- backgroundStars.forEach(s=>{
-  const a=.3+.7*(.5+.5*Math.sin(time*s.s+s.p));
-  drawStar(s.x,s.y,s.r,"#e8ddff",a,7);
- });
 }
 
 function drawStar(x,y,r,color,alpha,glow){
@@ -191,18 +186,37 @@ function drawStar(x,y,r,color,alpha,glow){
  ctx.restore();
 }
 
-// Bouquet wrapping
+function drawBackground(){
+ ctx.fillStyle="#050510";
+ ctx.fillRect(0,0,W,H);
+
+ const g=ctx.createRadialGradient(
+  W/2,H*.48,5,W/2,H*.48,Math.max(W,H)*.7
+ );
+ g.addColorStop(0,"#21152f");
+ g.addColorStop(.5,"#100d22");
+ g.addColorStop(1,"#03030b");
+
+ ctx.fillStyle=g;
+ ctx.fillRect(0,0,W,H);
+
+ backgroundStars.forEach(s=>{
+  const a=.3+.7*(.5+.5*Math.sin(time*s.s+s.p));
+  drawStar(s.x,s.y,s.r,"#e8ddff",a,7);
+ });
+}
+
 function drawPaper(){
  ctx.save();
 
- const shape=()=>{
+ function shape(){
   ctx.beginPath();
   ctx.moveTo(90,365);
   ctx.quadraticCurveTo(300,425,510,365);
   ctx.lineTo(350,625);
   ctx.quadraticCurveTo(300,650,250,625);
   ctx.closePath();
- };
+ }
 
  shape();
 
@@ -223,37 +237,15 @@ function drawPaper(){
  ctx.lineWidth=2;
  ctx.stroke();
 
- // Folded paper panels
- ctx.beginPath();
- ctx.moveTo(90,365);
- ctx.quadraticCurveTo(205,450,250,625);
- ctx.strokeStyle="rgba(255,231,255,.45)";
- ctx.lineWidth=1.5;
- ctx.stroke();
-
- ctx.beginPath();
- ctx.moveTo(510,365);
- ctx.quadraticCurveTo(395,450,350,625);
- ctx.stroke();
-
- // Stars clipped inside paper
  ctx.save();
  shape();
  ctx.clip();
 
- for(let i=0;i<1800;i++){
-  const y=rand(370,625);
-  const t=(y-370)/255;
-  const width=205*(1-t*.77);
-  const x=300+rand(-width,width);
-  drawStar(
-   x,y,rand(.5,1.7),
-   Math.random()<.5?"#fff0ff":"#d7b9ff",
-   rand(.35,.95),10
-  );
- }
+ paperStars.forEach(s=>{
+  const a=.4+.6*(.5+.5*Math.sin(time*s.speed+s.phase));
+  drawStar(s.x,s.y,s.r,s.color,a,s.glow);
+ });
 
- // Decorative luminous folds
  for(let side of [-1,1]){
   ctx.beginPath();
   ctx.moveTo(300+side*190,380);
@@ -268,7 +260,6 @@ function drawPaper(){
 
  ctx.restore();
 
- // Top rim of wrapping
  ctx.beginPath();
  ctx.moveTo(90,365);
  ctx.quadraticCurveTo(300,425,510,365);
@@ -281,15 +272,13 @@ function drawPaper(){
  ctx.restore();
 }
 
-// Stems converge at the bottom
 function drawStems(){
  ctx.save();
 
  flowers.forEach((f,i)=>{
   const startX=f.x;
   const startY=f.y+f.r*.65;
-  const endX=300+(i%2===0?-1:1)*rand(0,5);
-  const endY=565;
+  const endX=300+(i%2===0?-1:1)*3;
 
   ctx.beginPath();
   ctx.moveTo(startX,startY);
@@ -298,7 +287,7 @@ function drawStems(){
    startY+65,
    300+(startX-300)*.12,
    475,
-   endX,endY
+   endX,565
   );
 
   ctx.strokeStyle="#8ecb9b";
@@ -310,7 +299,6 @@ function drawStems(){
 
  ctx.shadowBlur=0;
 
- // Leaves
  const leaves=[
   [235,445,-2.6],
   [365,445,-.5],
@@ -344,7 +332,6 @@ function drawStems(){
  ctx.restore();
 }
 
-// Elegant bow
 function drawBow(){
  ctx.save();
 
@@ -359,7 +346,6 @@ function drawBow(){
  ctx.shadowColor="#e5b6ff";
  ctx.shadowBlur=18;
 
- // Left loop
  ctx.beginPath();
  ctx.moveTo(300,535);
  ctx.bezierCurveTo(260,485,205,490,225,545);
@@ -367,7 +353,6 @@ function drawBow(){
  ctx.fill();
  ctx.stroke();
 
- // Right loop
  ctx.beginPath();
  ctx.moveTo(300,535);
  ctx.bezierCurveTo(340,485,395,490,375,545);
@@ -375,7 +360,6 @@ function drawBow(){
  ctx.fill();
  ctx.stroke();
 
- // Ribbon tails
  ctx.beginPath();
  ctx.moveTo(285,550);
  ctx.quadraticCurveTo(260,600,250,635);
@@ -394,7 +378,6 @@ function drawBow(){
  ctx.fill();
  ctx.stroke();
 
- // Knot
  ctx.beginPath();
  ctx.ellipse(300,535,19,15,0,0,Math.PI*2);
  ctx.fillStyle="#fff0ff";
@@ -404,7 +387,6 @@ function drawBow(){
  ctx.restore();
 }
 
-// Flowers
 function drawFlowers(){
  flowerStars.forEach(s=>{
   const a=.55+.45*Math.sin(time*s.speed+s.phase);
@@ -412,30 +394,52 @@ function drawFlowers(){
  });
 }
 
-// Final scene
 function drawBouquet(){
- const scale=Math.min(W/600,H/760)*.94;
- const bob=Math.sin(time*.8)*4;
+ /*
+  * Fit the complete 600 x 760 design inside the screen.
+  * Center it before drawing so no part is clipped.
+  */
+ const margin=24;
+ const scale=Math.min(
+  (W-margin*2)/600,
+  (H-margin*2)/760
+ );
+
+ const bob=Math.sin(time*.8)*3;
 
  ctx.save();
- ctx.translate(W/2,H*.53+bob);
- ctx.scale(scale,scale);
- ctx.rotate(Math.sin(angle)*.025);
 
- // Paper behind stems and flowers
+ // Screen center
+ ctx.translate(W/2,H/2+bob);
+
+ // Gentle rotation around bouquet center
+ ctx.rotate(Math.sin(angle)*.018);
+
+ // Scale to fit screen, then center design coordinates
+ ctx.scale(scale,scale);
+ ctx.translate(-300,-380);
+
  drawPaper();
  drawStems();
  drawBow();
-
- // Ten flowers
  drawFlowers();
 
- // Tiny floating stars around bouquet
- for(let i=0;i<55;i++){
+ // Floating sparkles
+ for(let i=0;i<35;i++){
   const x=300+Math.sin(time*.3+i*2)*rand(155,220);
   const y=250+Math.cos(time*.4+i)*rand(90,230);
   drawStar(x,y,rand(.5,1.5),"#f6dcff",.6,12);
  }
+
+ // Signature
+ ctx.save();
+ ctx.font="bold 17px Georgia";
+ ctx.textAlign="center";
+ ctx.fillStyle="#fff0d1";
+ ctx.shadowColor="#d7aaff";
+ ctx.shadowBlur=12;
+ ctx.fillText("ENG MAAB",300,690);
+ ctx.restore();
 
  ctx.restore();
 }
@@ -443,24 +447,30 @@ function drawBouquet(){
 function animate(){
  time+=.016;
  angle+=(target-angle)*.06;
+
  drawBackground();
  drawBouquet();
+
  requestAnimationFrame(animate);
 }
 animate();
 
-// Touch and mouse
+// Touch and mouse controls
 canvas.addEventListener("pointerdown",e=>{
  dragging=true;
  lastX=e.clientX;
  canvas.setPointerCapture(e.pointerId);
 });
+
 canvas.addEventListener("pointermove",e=>{
  if(!dragging)return;
  target+=(e.clientX-lastX)*.006;
  lastX=e.clientX;
 });
-function release(){dragging=false}
+
+function release(){
+ dragging=false;
+}
 canvas.addEventListener("pointerup",release);
 canvas.addEventListener("pointercancel",release);
 </script>
